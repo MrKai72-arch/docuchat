@@ -1,0 +1,66 @@
+<?php
+
+namespace App\Jobs;
+
+use App\Models\Document;
+use Illuminate\Contracts\Queue\ShouldQueue;
+use Illuminate\Foundation\Queue\Queueable;
+use Illuminate\Support\Facades\Storage;
+use Smalot\PdfParser\Parser;
+
+class ProcessDocument implements ShouldQueue
+{
+    use Queueable;
+
+    public function __construct(public Document $document) {}
+
+    public function handle(): void
+    {
+        $this->document->update(['status' => 'processing']);
+
+        try {
+            $pdf = (new Parser())->parseFile(Storage::path($this->document->file_path));
+            $pages = $pdf->getPages();
+
+            $this->document->chunks()->delete();
+
+            foreach ($pages as $index => $page) {
+                $text = mb_convert_encoding($page->getText(), 'UTF-8', 'UTF-8');
+                $text = trim(preg_replace('/\s+/', ' ', str_replace("\0", '', $text)));
+
+                foreach ($this->chunkText($text) as $piece) {
+                    $this->document->chunks()->create([
+                        'content' => $piece,
+                        'page_number' => $index + 1,
+                    ]);
+                }
+            }
+
+            $this->document->update([
+                'status' => 'ready',
+                'page_count' => count($pages),
+            ]);
+        } catch (\Throwable $e) {
+            $this->document->update(['status' => 'failed']);
+            throw $e;
+        }
+    }
+
+    private function chunkText(string $text, int $size = 1000, int $overlap = 200): array
+    {
+        $chunks = [];
+        $length = mb_strlen($text);
+
+        for ($start = 0; $start < $length; $start += ($size - $overlap)) {
+            $piece = trim(mb_substr($text, $start, $size));
+            if ($piece !== '') {
+                $chunks[] = $piece;
+            }
+            if ($start + $size >= $length) {
+                break;
+            }
+        }
+
+        return $chunks;
+    }
+}

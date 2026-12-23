@@ -1,0 +1,35 @@
+<x-app-layout>
+    <x-slot name="header">
+        <h2 class="font-semibold text-xl text-gray-800 leading-tight">Dokumen Saya</h2>
+    </x-slot>
+
+    <div class="py-12">
+        <div class="max-w-4xl mx-auto sm:px-6 lg:px-8 space-y-6">
+
+            @if (session('status'))
+                <div class="p-4 bg-green-100 text-green-800 rounded">{{ session('status') }}</div>
+            @endif
+
+            <div class="bg-white p-6 shadow sm:rounded-lg">
+                <form method="POST" action="{{ route('documents.store') }}" enctype="multipart/form-data">
+                    @csrf
+                    <input type="file" name="pdf" accept="application/pdf" required>
+                    <x-input-error :messages="$errors->get('pdf')" class="mt-2" />
+                    <x-primary-button class="mt-4">Muat naik</x-primary-button>
+                </form>
+            </div>
+
+            <div class="bg-white p-6 shadow sm:rounded-lg">
+                <h3 class="font-semibold mb-4">Senarai dokumen</h3>
+                @forelse ($documents as $document)
+                    <div class="flex justify-between py-2 border-b">
+                        <span>{{ $document->title }}</span>
+                        <span class="text-sm text-gray-500">{{ $document->status }}</span>
+                    </div>
+                @empty
+                    <p class="text-gray-500">Belum ada dokumen.</p>
+                @endforelse
+            </div>
+        </div>
+    </div>
+</x-app-layout>
