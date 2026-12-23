@@ -34,5 +34,9 @@ return [
             'channel' => env('SLACK_BOT_USER_DEFAULT_CHANNEL'),
         ],
     ],
-
+    'gemini' => [
+        'key' => env('GEMINI_API_KEY'),
+        'embedding_model' => 'gemini-embedding-001',
+        'embedding_dimensions' => 768,
+    ],
 ];
