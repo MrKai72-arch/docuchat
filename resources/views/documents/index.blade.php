@@ -23,7 +23,11 @@
                 <h3 class="font-semibold mb-4">Senarai dokumen</h3>
                 @forelse ($documents as $document)
                     <div class="flex justify-between py-2 border-b">
-                        <span>{{ $document->title }}</span>
+                       @if ($document->status === 'ready')
+    <a href="{{ route('documents.chat', $document) }}" class="text-indigo-600 hover:underline">{{ $document->title }}</a>
+@else
+    <span>{{ $document->title }}</span>
+@endif
                         <span class="text-sm text-gray-500">{{ $document->status }}</span>
                     </div>
                 @empty

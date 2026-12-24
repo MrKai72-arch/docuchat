@@ -38,5 +38,6 @@ return [
         'key' => env('GEMINI_API_KEY'),
         'embedding_model' => 'gemini-embedding-2',
         'embedding_dimensions' => 768,
+        'chat_model' => 'gemini-3.8-flash',
     ],
 ];

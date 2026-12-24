@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\ProfileController;
 use Illuminate\Support\Facades\Route;
+use App\Http\Controllers\ChatController;
 
 Route::get('/', function () {
     return view('welcome');
@@ -22,6 +23,8 @@ use App\Http\Controllers\DocumentController;
 Route::middleware('auth')->group(function () {
     Route::get('/documents', [DocumentController::class, 'index'])->name('documents.index');
     Route::post('/documents', [DocumentController::class, 'store'])->name('documents.store');
+    Route::get('/documents/{document}/chat', [ChatController::class, 'show'])->name('documents.chat');
+    Route::post('/documents/{document}/chat', [ChatController::class, 'store'])->name('documents.ask');
 });
 
 require __DIR__.'/auth.php';
