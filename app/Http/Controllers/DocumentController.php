@@ -1,8 +1,11 @@
 <?php
 
 namespace App\Http\Controllers;
+
 use App\Jobs\ProcessDocument;
+use App\Models\Document;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Storage;
 
 class DocumentController extends Controller
 {
@@ -21,7 +24,7 @@ class DocumentController extends Controller
 
         $file = $request->file('pdf');
 
-       $document = $request->user()->documents()->create([
+        $document = $request->user()->documents()->create([
             'title' => $file->getClientOriginalName(),
             'file_path' => $file->store('documents'),
         ]);
@@ -30,5 +33,16 @@ class DocumentController extends Controller
 
         return redirect()->route('documents.index')
             ->with('status', 'Dokumen berjaya dimuat naik.');
+    }
+
+    public function destroy(Request $request, Document $document)
+    {
+        abort_unless($document->user_id === $request->user()->id, 403);
+
+        Storage::delete($document->file_path);
+        $document->delete();
+
+        return redirect()->route('documents.index')
+            ->with('status', 'Dokumen telah dipadam.');
     }
 }

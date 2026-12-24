@@ -23,12 +23,21 @@
                 <h3 class="font-semibold mb-4">Senarai dokumen</h3>
                 @forelse ($documents as $document)
                     <div class="flex justify-between py-2 border-b">
-                       @if ($document->status === 'ready')
-    <a href="{{ route('documents.chat', $document) }}" class="text-indigo-600 hover:underline">{{ $document->title }}</a>
-@else
-    <span>{{ $document->title }}</span>
-@endif
-                        <span class="text-sm text-gray-500">{{ $document->status }}</span>
+                        @if ($document->status === 'ready')
+                            <a href="{{ route('documents.chat', $document) }}" class="text-indigo-600 hover:underline">{{ $document->title }}</a>
+                        @else
+                            <span>{{ $document->title }}</span>
+                        @endif
+
+                        <div class="flex items-center gap-4">
+                            <span class="text-sm text-gray-500">{{ $document->status }}</span>
+                            <form method="POST" action="{{ route('documents.destroy', $document) }}"
+                                  onsubmit="return confirm('Padam dokumen ini dan semua sembangnya?')">
+                                @csrf
+                                @method('DELETE')
+                                <button class="text-sm text-red-600 hover:underline">Padam</button>
+                            </form>
+                        </div>
                     </div>
                 @empty
                     <p class="text-gray-500">Belum ada dokumen.</p>
