@@ -2,6 +2,7 @@
 
 namespace App\Jobs;
 
+use App\Services\GeminiService;
 use App\Models\Document;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Queue\Queueable;
@@ -35,6 +36,19 @@ class ProcessDocument implements ShouldQueue
                     ]);
                 }
             }
+
+        foreach ($this->document->chunks()->orderBy('id')->get()->chunk(20) as $batch) {
+    $batch = $batch->values();
+
+    $vectors = app(GeminiService::class)->embedDocuments(
+        $batch->pluck('content')->all(),
+        $this->document->title
+    );
+
+    foreach ($batch as $i => $chunk) {
+        $chunk->update(['embedding' => $vectors[$i]]);
+    }
+}
 
             $this->document->update([
                 'status' => 'ready',

@@ -36,7 +36,7 @@ return [
     ],
     'gemini' => [
         'key' => env('GEMINI_API_KEY'),
-        'embedding_model' => 'gemini-embedding-001',
+        'embedding_model' => 'gemini-embedding-2',
         'embedding_dimensions' => 768,
     ],
 ];
