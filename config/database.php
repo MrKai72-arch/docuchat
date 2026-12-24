@@ -99,6 +99,23 @@ return [
             'sslmode' => env('DB_SSLMODE', 'prefer'),
         ],
 
+        // Untuk ujian sahaja. Sengaja tiada fallback ke DB_URL/DB_* supaya
+        // ujian tidak boleh tersentuh pangkalan data sebenar.
+        'pgsql_testing' => [
+            'driver' => 'pgsql',
+            'url' => env('DB_TEST_URL'),
+            'host' => '127.0.0.1',
+            'port' => '5432',
+            'database' => 'docuchat_test',
+            'username' => 'postgres',
+            'password' => '',
+            'charset' => 'utf8',
+            'prefix' => '',
+            'prefix_indexes' => true,
+            'search_path' => 'public',
+            'sslmode' => 'require',
+        ],
+
         'sqlsrv' => [
             'driver' => 'sqlsrv',
             'url' => env('DB_URL'),
