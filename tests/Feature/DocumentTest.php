@@ -71,6 +71,24 @@ class DocumentTest extends TestCase
         Queue::assertNothingPushed();
     }
 
+    public function test_upload_is_throttled(): void
+    {
+        Queue::fake();
+        $user = User::factory()->create();
+
+        for ($i = 0; $i < 5; $i++) {
+            $this->actingAs($user)
+                ->post('/documents', ['pdf' => UploadedFile::fake()->create("d{$i}.pdf", 10, 'application/pdf')])
+                ->assertRedirect('/documents');
+        }
+
+        $this->actingAs($user)
+            ->post('/documents', ['pdf' => UploadedFile::fake()->create('lagi.pdf', 10, 'application/pdf')])
+            ->assertTooManyRequests();
+
+        $this->assertDatabaseCount('documents', 5);
+    }
+
     public function test_owner_can_delete_document(): void
     {
         $user = User::factory()->create();

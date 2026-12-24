@@ -21,11 +21,11 @@ Route::middleware('auth')->group(function () {
 
 Route::middleware('auth')->group(function () {
     Route::get('/documents', [DocumentController::class, 'index'])->name('documents.index');
-    Route::post('/documents', [DocumentController::class, 'store'])->name('documents.store');
+    Route::post('/documents', [DocumentController::class, 'store'])->middleware('throttle:uploads')->name('documents.store');
     Route::delete('/documents/{document}', [DocumentController::class, 'destroy'])->name('documents.destroy');
 
     Route::get('/documents/{document}/chat', [ChatController::class, 'show'])->name('documents.chat');
-    Route::post('/documents/{document}/chat', [ChatController::class, 'store'])->name('documents.ask');
+    Route::post('/documents/{document}/chat', [ChatController::class, 'store'])->middleware('throttle:chat')->name('documents.ask');
 });
 
 require __DIR__.'/auth.php';

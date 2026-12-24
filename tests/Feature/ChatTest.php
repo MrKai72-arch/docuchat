@@ -111,6 +111,21 @@ class ChatTest extends TestCase
         $this->assertDatabaseCount('messages', 0);
     }
 
+    public function test_chat_is_throttled(): void
+    {
+        $this->fakeGemini('Jawapan [m.s. 2].');
+
+        for ($i = 0; $i < 10; $i++) {
+            $this->actingAs($this->owner)
+                ->post("/documents/{$this->document->id}/chat", ['question' => "Soalan {$i}"])
+                ->assertRedirect();
+        }
+
+        $this->actingAs($this->owner)
+            ->post("/documents/{$this->document->id}/chat", ['question' => 'Satu lagi'])
+            ->assertTooManyRequests();
+    }
+
     public function test_chat_is_unavailable_until_document_is_ready(): void
     {
         $this->document->update(['status' => 'processing']);
