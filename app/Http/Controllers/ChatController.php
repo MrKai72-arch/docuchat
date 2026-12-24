@@ -5,6 +5,8 @@ namespace App\Http\Controllers;
 use App\Models\Conversation;
 use App\Models\Document;
 use App\Services\GeminiService;
+use Illuminate\Http\Client\ConnectionException;
+use Illuminate\Http\Client\RequestException;
 use Illuminate\Http\Request;
 
 class ChatController extends Controller
@@ -43,8 +45,13 @@ class ChatController extends Controller
         } catch (\Throwable $e) {
             report($e);
 
+            $busy = $e instanceof ConnectionException
+                || ($e instanceof RequestException && in_array($e->response->status(), [429, 503]));
+
             return back()->withInput()->withErrors([
-                'question' => 'Gagal mendapatkan jawapan. Cuba lagi sebentar.',
+                'question' => $busy
+                    ? 'Gemini sedang sibuk atau lambat bertindak balas. Cuba lagi dalam beberapa minit.'
+                    : 'Gagal mendapatkan jawapan. Cuba lagi sebentar.',
             ]);
         }
 

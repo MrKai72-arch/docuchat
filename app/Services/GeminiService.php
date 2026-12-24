@@ -17,7 +17,8 @@ class GeminiService
 
     public function embedQuery(string $question): array
     {
-        return $this->embed(["task: question answering | query: {$question}"])[0];
+        // Dipanggil semasa permintaan sembang (had 180 saat), jadi gagal lebih cepat
+        return $this->embed(["task: question answering | query: {$question}"], timeout: 15, retry: [1000])[0];
     }
     public function answer(string $question, string $context, array $history = []): string
 {
@@ -42,8 +43,10 @@ class GeminiService
     ];
 
     $response = Http::withHeaders(['x-goog-api-key' => config('services.gemini.key')])
-        ->timeout(60)
-        ->retry([1000, 3000])
+        // Paling lama 2 x 50 saat supaya kekal di bawah set_time_limit(180) dalam ChatController
+        ->connectTimeout(10)
+        ->timeout(50)
+        ->retry([2000])
         ->post("https://generativelanguage.googleapis.com/v1beta/models/{$model}:generateContent", [
             'systemInstruction' => ['parts' => [['text' => $system]]],
             'contents' => $contents,
@@ -62,14 +65,15 @@ class GeminiService
     return trim($text);
 }
 
-    private function embed(array $texts): array
+    private function embed(array $texts, int $timeout = 60, array $retry = [2000, 10000, 30000]): array
     {
         $model = 'models/' . config('services.gemini.embedding_model');
         $dimensions = config('services.gemini.embedding_dimensions');
 
         $response = Http::withHeaders(['x-goog-api-key' => config('services.gemini.key')])
-            ->timeout(60)
-            ->retry([2000, 10000, 30000])
+            ->connectTimeout(10)
+            ->timeout($timeout)
+            ->retry($retry)
             ->post("https://generativelanguage.googleapis.com/v1beta/{$model}:batchEmbedContents", [
                 'requests' => array_map(fn ($text) => [
                     'model' => $model,

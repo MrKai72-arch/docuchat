@@ -100,6 +100,33 @@ class ChatTest extends TestCase
         $this->assertDatabaseCount('messages', 0);
     }
 
+    public function test_busy_gemini_retries_once_and_shows_busy_message(): void
+    {
+        Http::fake([
+            '*:batchEmbedContents' => Http::response(['embeddings' => [['values' => $this->vector()]]]),
+            '*:generateContent' => Http::response(['error' => ['message' => 'high demand']], 503),
+        ]);
+
+        $this->actingAs($this->owner)
+            ->post("/documents/{$this->document->id}/chat", ['question' => 'Berapa hasil?'])
+            ->assertSessionHasErrors(['question' => 'Gemini sedang sibuk atau lambat bertindak balas. Cuba lagi dalam beberapa minit.']);
+
+        // Satu cubaan + satu cubaan semula sahaja, supaya kekal di bawah had masa permintaan
+        Http::assertSentCount(3);
+        $this->assertDatabaseCount('messages', 0);
+    }
+
+    public function test_gemini_timeout_shows_busy_message(): void
+    {
+        Http::fake(['*' => Http::failedConnection()]);
+
+        $this->actingAs($this->owner)
+            ->post("/documents/{$this->document->id}/chat", ['question' => 'Berapa hasil?'])
+            ->assertSessionHasErrors(['question' => 'Gemini sedang sibuk atau lambat bertindak balas. Cuba lagi dalam beberapa minit.']);
+
+        $this->assertDatabaseCount('messages', 0);
+    }
+
     public function test_empty_gemini_answer_is_handled(): void
     {
         $this->fakeGemini('');
