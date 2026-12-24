@@ -1,58 +1,143 @@
-<p align="center"><a href="https://laravel.com" target="_blank"><img src="https://raw.githubusercontent.com/laravel/art/master/logo-lockup/5%20SVG/2%20CMYK/1%20Full%20Color/laravel-logolockup-cmyk-red.svg" width="400" alt="Laravel Logo"></a></p>
+# DocuChat
 
-<p align="center">
-<a href="https://github.com/laravel/framework/actions"><img src="https://github.com/laravel/framework/workflows/tests/badge.svg" alt="Build Status"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/dt/laravel/framework" alt="Total Downloads"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/v/laravel/framework" alt="Latest Stable Version"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/l/laravel/framework" alt="License"></a>
-</p>
+DocuChat ialah aplikasi Laravel untuk bertanya soalan kepada dokumen PDF. Ia menggunakan *retrieval-augmented generation* (RAG): teks PDF dipecahkan, ditukar kepada embedding, dan petikan yang paling berkaitan dihantar kepada model Gemini untuk menjawab. Setiap jawapan disertakan rujukan muka surat.
 
-## About Laravel
+> Tangkap skrin: halaman utama
+>
+> `![Halaman utama](docs/screenshots/halaman-utama.png)`
 
-Laravel is a web application framework with expressive, elegant syntax. We believe development must be an enjoyable and creative experience to be truly fulfilling. Laravel takes the pain out of development by easing common tasks used in many web projects, such as:
+## Ciri
 
-- [Simple, fast routing engine](https://laravel.com/docs/routing).
-- [Powerful dependency injection container](https://laravel.com/docs/container).
-- Multiple back-ends for [session](https://laravel.com/docs/session) and [cache](https://laravel.com/docs/cache) storage.
-- Expressive, intuitive [database ORM](https://laravel.com/docs/eloquent).
-- Database agnostic [schema migrations](https://laravel.com/docs/migrations).
-- [Robust background job processing](https://laravel.com/docs/queues).
-- [Real-time event broadcasting](https://laravel.com/docs/broadcasting).
+- Daftar dan log masuk (Laravel Breeze, Blade)
+- Muat naik PDF (maksimum 20MB), diproses di latar belakang oleh queue job
+- Status dokumen berwarna: Menunggu, Sedang diproses, Sedia, Gagal (dengan mesej sebab)
+- PDF tanpa teks (imbasan) ditanda *Gagal* dengan mesej yang jelas
+- Carian semantik dengan pgvector (embedding `gemini-embedding-2`, 768 dimensi)
+- Sembang dengan `gemini-3.8-flash`, dengan jawapan berasaskan dokumen dan rujukan `[m.s. X]`
+- Sejarah sembang bagi setiap dokumen, dan padam dokumen beserta sembangnya
+- Pengguna hanya boleh mengakses dokumen sendiri (403 untuk pengguna lain)
+- Had kadar: 10 soalan/minit dan 5 muat naik/minit bagi setiap pengguna
+- Paparan mesra telefon
 
-Laravel is accessible, powerful, and provides tools required for large, robust applications.
+> Tangkap skrin: senarai dokumen dan sembang
+>
+> `![Senarai dokumen](docs/screenshots/senarai-dokumen.png)`
+> `![Sembang](docs/screenshots/sembang.png)`
 
-## Learning Laravel
+## Seni bina
 
-Laravel has the most extensive and thorough [documentation](https://laravel.com/docs) and video tutorial library of all modern web application frameworks, making it a breeze to get started with the framework.
+```mermaid
+flowchart LR
+    U[Pengguna] -->|Muat naik PDF| DC[DocumentController]
+    DC -->|Simpan fail| S[(storage/app)]
+    DC -->|dispatch| Q[(Jadual jobs)]
+    Q --> W[Queue worker<br/>ProcessDocument]
+    W -->|Ekstrak teks per muka surat<br/>smalot/pdfparser| S
+    W -->|Chunk 1000 aksara, overlap 200| DB[(PostgreSQL + pgvector)]
+    W -->|batchEmbedContents| G[Gemini API]
+    G -->|Vektor 768 dimensi| W
+    W -->|Simpan embedding, status ready/failed| DB
 
-In addition, [Laracasts](https://laracasts.com) contains thousands of video tutorials on a range of topics including Laravel, modern PHP, unit testing, and JavaScript. Boost your skills by digging into our comprehensive video library.
-
-You can also watch bite-sized lessons with real-world projects on [Laravel Learn](https://laravel.com/learn), where you will be guided through building a Laravel application from scratch while learning PHP fundamentals.
-
-## Agentic Development
-
-Laravel's predictable structure and conventions make it ideal for AI coding agents like Claude Code, Cursor, and GitHub Copilot. Install [Laravel Boost](https://laravel.com/docs/ai) to supercharge your AI workflow:
-
-```bash
-composer require laravel/boost --dev
-
-php artisan boost:install
+    U -->|Tanya soalan| CC[ChatController]
+    CC -->|Embedding soalan| G
+    CC -->|5 chunk terdekat<br/>embedding <=> vektor| DB
+    CC -->|Petikan + sejarah + soalan<br/>generateContent| G
+    G -->|Jawapan dengan m.s. X| CC
+    CC -->|Simpan mesej + muka surat sumber| DB
 ```
 
-Boost provides your agent 15+ tools and skills that help agents build Laravel applications while following best practices.
+Kod utama:
 
-## Contributing
+| Fail | Peranan |
+| --- | --- |
+| `app/Http/Controllers/DocumentController.php` | Senarai, muat naik dan padam dokumen |
+| `app/Jobs/ProcessDocument.php` | Ekstrak teks, chunk, embedding, tetapkan status |
+| `app/Http/Controllers/ChatController.php` | Carian vektor, panggil Gemini, simpan jawapan dan sumber |
+| `app/Services/GeminiService.php` | Klien HTTP untuk embedding dan jawapan Gemini |
 
-Thank you for considering contributing to the Laravel framework! The contribution guide can be found in the [Laravel documentation](https://laravel.com/docs/contributions).
+## Keperluan
 
-## Code of Conduct
+- PHP 8.3+ dengan sambungan `pdo_pgsql`
+- Composer
+- Node.js dan npm (untuk membina CSS/JS)
+- PostgreSQL dengan sambungan `vector` (contohnya Neon)
+- Kunci API Google Gemini
 
-In order to ensure that the Laravel community is welcoming to all, please review and abide by the [Code of Conduct](https://laravel.com/docs/contributions#code-of-conduct).
+## Cara pasang
 
-## Security Vulnerabilities
+```bash
+git clone <url-repo> docuchat
+cd docuchat
+composer install
+npm install
+npm run build
+cp .env.example .env
+php artisan key:generate
+```
 
-If you discover a security vulnerability within Laravel, please send an e-mail to Taylor Otwell via [taylor@laravel.com](mailto:taylor@laravel.com). All security vulnerabilities will be promptly addressed.
+Isi pemboleh ubah berikut dalam `.env`:
 
-## License
+| Pemboleh ubah | Keterangan |
+| --- | --- |
+| `DB_CONNECTION` | `pgsql` |
+| `DB_URL` | Rentetan sambungan pangkalan data utama |
+| `DB_TEST_URL` | Rentetan sambungan pangkalan data ujian (mesti bernama `docuchat_test`) |
+| `GEMINI_API_KEY` | Kunci API Gemini |
 
-The Laravel framework is open-sourced software licensed under the [MIT license](https://opensource.org/licenses/MIT).
+Aktifkan pgvector pada pangkalan data (sekali sahaja), contohnya melalui SQL editor Neon:
+
+```sql
+CREATE EXTENSION IF NOT EXISTS vector;
+```
+
+Kemudian jalankan migration dan pelayan:
+
+```bash
+php artisan migrate
+php artisan serve
+```
+
+## Menjalankan queue worker
+
+Dokumen diproses oleh queue job (`QUEUE_CONNECTION=database`). Tanpa worker, dokumen kekal berstatus *Menunggu*. Jalankan dalam terminal berasingan:
+
+```bash
+php artisan queue:work --timeout=600 --tries=3
+```
+
+PDF besar memerlukan banyak panggilan embedding. Pastikan `--timeout` cukup panjang dan nilai `DB_QUEUE_RETRY_AFTER` (lalai 90 saat) lebih besar daripada `--timeout`. Jika tidak, job yang masih berjalan boleh diambil semula oleh worker lain.
+
+Untuk pembangunan, `composer dev` menjalankan pelayan, queue dan Vite serentak.
+
+## Cara uji
+
+Ujian berjalan pada pangkalan data berasingan, **bukan** pangkalan data utama:
+
+- `phpunit.xml` menetapkan `DB_CONNECTION=pgsql_testing`.
+- Sambungan `pgsql_testing` (`config/database.php`) hanya membaca `DB_TEST_URL`, tanpa fallback ke `DB_URL`.
+- `tests/TestCase.php` menghentikan ujian jika nama pangkalan data bukan `docuchat_test`.
+- Semua panggilan Gemini dipalsukan dengan `Http::fake()`, dan `Http::preventStrayRequests()` menghalang panggilan sebenar.
+
+Sediakan sekali: cipta pangkalan data `docuchat_test`, aktifkan `vector` padanya, dan isi `DB_TEST_URL`. Kemudian:
+
+```bash
+php artisan config:clear
+php artisan test
+```
+
+Ujian meliputi: tetamu dihalang, muat naik PDF, penolakan fail bukan PDF, akses pengguna lain (403) untuk sembang dan padam, jawapan disimpan dengan muka surat yang betul, ralat dan jawapan kosong daripada Gemini, PDF imbasan menjadi *Gagal*, dan had kadar.
+
+## Had sistem
+
+- **Tiada OCR.** PDF imbasan atau gambar tanpa lapisan teks akan *Gagal*.
+- Saiz fail maksimum 20MB. Jadual, rajah dan susun atur kompleks diekstrak sebagai teks biasa sahaja.
+- Hanya 5 petikan paling berkaitan digunakan bagi setiap soalan. Soalan yang memerlukan ringkasan keseluruhan dokumen mungkin tidak lengkap.
+- Sejarah sembang yang dihantar kepada model terhad kepada 6 mesej terakhir. Setiap dokumen mempunyai satu perbualan bagi setiap pengguna.
+- Jawapan bergantung pada Gemini API: tertakluk kepada kuota, kependaman dan ketersediaan. Permintaan sembang adalah segerak (sehingga beberapa puluh saat).
+- Jawapan dijana oleh AI dan mungkin tidak tepat. Sentiasa semak muka surat rujukan.
+- Model dan dimensi embedding ditetapkan dalam `config/services.php`. Menukar model embedding memerlukan dokumen diproses semula.
+- Fail disimpan pada cakera tempatan (`storage/app/private`).
+
+## Lesen
+
+MIT
