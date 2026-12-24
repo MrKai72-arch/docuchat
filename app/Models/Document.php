@@ -12,6 +12,11 @@ class Document extends Model
     return $this->hasMany(Chunk::class);
 }
 
+    public function user()
+    {
+        return $this->belongsTo(User::class);
+    }
+
     public function conversations()
     {
         return $this->hasMany(Conversation::class);

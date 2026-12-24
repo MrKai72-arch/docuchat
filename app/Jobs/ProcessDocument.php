@@ -15,9 +15,11 @@ class ProcessDocument implements ShouldQueue
 
     public function __construct(public Document $document) {}
 
+    public const NO_TEXT_ERROR = 'Tiada teks ditemui dalam PDF ini. Ia mungkin dokumen imbasan (gambar) dan OCR belum disokong.';
+
     public function handle(): void
     {
-        $this->document->update(['status' => 'processing']);
+        $this->document->update(['status' => 'processing', 'error' => null]);
 
         try {
             $pdf = (new Parser())->parseFile(Storage::path($this->document->file_path));
@@ -35,6 +37,17 @@ class ProcessDocument implements ShouldQueue
                         'page_number' => $index + 1,
                     ]);
                 }
+            }
+
+            // PDF imbasan tiada lapisan teks; jangan tandakan "ready" tanpa kandungan
+            if (! $this->document->chunks()->exists()) {
+                $this->document->update([
+                    'status' => 'failed',
+                    'error' => self::NO_TEXT_ERROR,
+                    'page_count' => count($pages),
+                ]);
+
+                return;
             }
 
         foreach ($this->document->chunks()->orderBy('id')->get()->chunk(20) as $batch) {
@@ -55,7 +68,10 @@ class ProcessDocument implements ShouldQueue
                 'page_count' => count($pages),
             ]);
         } catch (\Throwable $e) {
-            $this->document->update(['status' => 'failed']);
+            $this->document->update([
+                'status' => 'failed',
+                'error' => 'Dokumen gagal diproses. Cuba muat naik semula.',
+            ]);
             throw $e;
         }
     }
