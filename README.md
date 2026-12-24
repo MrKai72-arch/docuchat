@@ -2,9 +2,7 @@
 
 DocuChat ialah aplikasi Laravel untuk bertanya soalan kepada dokumen PDF. Ia menggunakan *retrieval-augmented generation* (RAG): teks PDF dipecahkan, ditukar kepada embedding, dan petikan yang paling berkaitan dihantar kepada model Gemini untuk menjawab. Setiap jawapan disertakan rujukan muka surat.
 
-> Tangkap skrin: halaman utama
->
-> `![Halaman utama](docs/screenshots/halaman-utama.png)`
+![Halaman utama DocuChat](docs/screenshots/halaman-utama.png)
 
 ## Ciri
 
@@ -19,10 +17,9 @@ DocuChat ialah aplikasi Laravel untuk bertanya soalan kepada dokumen PDF. Ia men
 - Had kadar: 10 soalan/minit dan 5 muat naik/minit bagi setiap pengguna
 - Paparan mesra telefon
 
-> Tangkap skrin: senarai dokumen dan sembang
->
-> `![Senarai dokumen](docs/screenshots/senarai-dokumen.png)`
-> `![Sembang](docs/screenshots/sembang.png)`
+| Senarai dokumen | Sembang dengan rujukan muka surat |
+| --- | --- |
+| ![Senarai dokumen](docs/screenshots/dokumen.png) | ![Sembang](docs/screenshots/sembang.png) |
 
 ## Seni bina
 
