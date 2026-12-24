@@ -11,4 +11,9 @@ class Document extends Model
 {
     return $this->hasMany(Chunk::class);
 }
+
+    public function conversations()
+    {
+        return $this->hasMany(Conversation::class);
+    }
 }
